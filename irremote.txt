@@ -1,0 +1,95 @@
+#include <IRremote.h>
+
+const int RECV_PIN = 4;
+const int MOTOR_PIN = 6;
+
+// TÜM GEÇERLİ KODLAR (FFFFFFFF HARİÇ)
+unsigned long toggleCodes[] = {
+  // eski liste
+  0x21596D72, 0x2E927D78, 0x490292C4, 0xB3311485,
+  0xC8C4204D, 0xECB7BD48, 0x5AD2E591, 0x4456E1A1,
+  0x207FDE23, 0xFEAC02E4, 0x61DAEF71, 0x244C6B94,
+  0x94D162AB, 0x591A186B, 0x9C6D738B,
+
+  // yeni eklenenler
+  0xDF056298, 0x7E6FF197, 0x7F18F759, 0xAEAA453F,
+  0x15032F9D, 0x8451780B, 0x1110CE7C, 0xF286D572,
+  0xB650CCAB, 0xB74491CA, 0xBCFE78CE, 0x5733C29C,
+  0xDBC8CB72, 0xF3ED99EF, 0x46EDF2B2, 0x76EA9127,
+  0x9A1F5D3A, 0x785A9A83, 0x9C4DA6F1, 0xD952DB77,
+  0x3A598F47, 0x332D3999, 0x72891A05, 0xD4D0EA1B,
+  0xBE9E07F6, 0xBB675D06, 0x207E6634, 0x7CB59E2A,
+  0xF789D1D0, 0x2A20378C, 0xBBBB4F28, 0x7228081A,
+  0x1220B339, 0x19BDBB80, 0x29F8BDEF, 0xC340AF98,
+  0x790D69E5, 0x607CCD95, 0x3C1F477B, 0x3D1F490F,
+  0x3D767DE6, 0x0D75602A, 0xFFCB42B6, 0x191CD1CA,
+  0xFDAC0152, 0xE1C7671A, 0x3BA9F574, 0xD5A58CBA,
+  0x1AFA869F, 0xDA12FFE6, 0x1B472999, 0xD472352D,
+  0xF2C35F36, 0x07EDFD61, 0x9B140783, 0x8DBE7559,
+  0xB2072E86, 0x31F55EEA, 0x6FCA0743
+};
+
+const int toggleCount = sizeof(toggleCodes) / sizeof(toggleCodes[0]);
+
+bool motorRunning = false;
+
+// debounce
+unsigned long lastTriggerTime = 0;
+const unsigned long debounceDelay = 500;
+
+// IR (eski sürüm)
+IRrecv irrecv(RECV_PIN);
+decode_results results;
+
+void setup() {
+  Serial.begin(9600);
+
+  pinMode(MOTOR_PIN, OUTPUT);
+  digitalWrite(MOTOR_PIN, LOW);
+
+  irrecv.enableIRIn();
+
+  Serial.println("Sistem Hazir");
+}
+
+void loop() {
+  if (irrecv.decode(&results)) {
+
+    unsigned long code = results.value;
+
+    Serial.print("Gelen Kod: ");
+    Serial.println(code, HEX);
+
+    // REPEAT ve boş kod filtre
+    if (code != 0 && code != 0xFFFFFFFF) {
+
+      if (isInList(code)) {
+
+        if (millis() - lastTriggerTime > debounceDelay) {
+
+          motorRunning = !motorRunning;
+
+          if (motorRunning) {
+            digitalWrite(MOTOR_PIN, HIGH);
+            Serial.println("MOTOR: CALISIYOR");
+          } else {
+            digitalWrite(MOTOR_PIN, LOW);
+            Serial.println("MOTOR: DURDU");
+          }
+
+          lastTriggerTime = millis();
+        }
+      }
+    }
+
+    irrecv.resume();
+  }
+}
+
+// whitelist kontrol
+bool isInList(unsigned long code) {
+  for (int i = 0; i < toggleCount; i++) {
+    if (code == toggleCodes[i]) return true;
+  }
+  return false;
+}
